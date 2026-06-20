@@ -12,7 +12,13 @@ import tempfile
 import time
 from typing import Optional
 
-from PIL import Image
+# PIL 懒加载（SP 内嵌 Python 通常自带 Pillow）
+try:
+    from PIL import Image
+    _HAS_PIL = True
+except ImportError:
+    Image = None
+    _HAS_PIL = False
 
 
 # 贴图通道名列表
@@ -88,7 +94,7 @@ class Generator:
         self._temp_dir = tempfile.mkdtemp(prefix="matagent_")
         saved = {}
         for channel, img in textures.items():
-            if not isinstance(img, Image.Image):
+            if not _HAS_PIL or not isinstance(img, Image.Image):
                 continue
             safe_channel = channel.replace(" ", "_").lower()
             path = os.path.join(self._temp_dir, "{}.png".format(safe_channel))

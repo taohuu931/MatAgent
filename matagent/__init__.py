@@ -1,4 +1,9 @@
-﻿# MatAgent - Substance Painter AI Material Generation Plugin
+﻿
+# === vendor 依赖（内嵌纯 Python 库，零安装） ===
+import sys as _sys, os as _os
+_vendor_dir = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "vendor")
+if _os.path.isdir(_vendor_dir) and _vendor_dir not in _sys.path:
+    _sys.path.insert(0, _vendor_dir)# MatAgent - Substance Painter AI Material Generation Plugin
 
 import os
 import sys

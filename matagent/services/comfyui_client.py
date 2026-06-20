@@ -12,8 +12,15 @@ import uuid
 from typing import Optional, Callable
 
 import requests
-from PIL import Image
 from io import BytesIO
+
+# PIL 懒加载（SP 内嵌 Python 通常自带 Pillow）
+try:
+    from PIL import Image
+    _HAS_PIL = True
+except ImportError:
+    Image = None
+    _HAS_PIL = False
 
 
 # ComfyUI 输出节点 ID 到 PBR 通道的映射（用户在 chord_pbr.json 中配置）
@@ -216,6 +223,8 @@ class ComfyUIClient:
                     timeout=60,
                 )
                 img_resp.raise_for_status()
+                if not _HAS_PIL:
+                    raise RuntimeError("PIL/Pillow 未安装，无法解码 ComfyUI 返回的贴图")
                 img = Image.open(BytesIO(img_resp.content))
 
                 channel = self._guess_channel(filename, node_id)
