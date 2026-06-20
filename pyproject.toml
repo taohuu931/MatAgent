@@ -10,7 +10,7 @@ name = "matagent"
 authors = [
     {name = "MatAgent Team"},
 ]
-description = "Substance Painter ÖÇÄÜ²ÄÖÊÉú³É²å¼þ ¡ª ²Î¿¼Í¼ÊäÈë ¡ú LLM·ç¸ñ·ÖÎö ¡ú ComfyUI²ÄÖÊÉú³É ¡ú ÈË¹¤±à¼­ ¡ú ×Ô¶¯ÖÊ¼ì ¡ú °æ±¾¹ÜÀí ¡ú ×Ê²úµ¼³ö"
+description = "Substance Painter æ™ºèƒ½æè´¨ç”Ÿæˆæ’ä»¶ â€” å‚è€ƒå›¾è¾“å…¥ â†’ LLMé£Žæ ¼åˆ†æž â†’ ComfyUIæè´¨ç”Ÿæˆ â†’ äººå·¥ç¼–è¾‘ â†’ è‡ªåŠ¨è´¨æ£€ â†’ ç‰ˆæœ¬ç®¡ç† â†’ èµ„äº§å¯¼å‡º"
 readme = "README.md"
 requires-python = ">=3.10"
 keywords = ["substance", "painter", "plugin", "material", "PBR", "LLM", "ComfyUI", "AI"]

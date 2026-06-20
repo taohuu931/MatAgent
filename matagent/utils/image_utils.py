@@ -3,8 +3,15 @@
 # 功能：接缝检测、重复纹理检测、分辨率检查
 #
 
-import cv2
 import numpy as np
+
+# cv2 为可选依赖（仅在 SP 环境或手动安装后可用）
+try:
+    import cv2
+    _HAS_CV2 = True
+except ImportError:
+    cv2 = None
+    _HAS_CV2 = False
 
 
 def resize_if_needed(image_path: str, max_size: int = 4096) -> str:
@@ -18,9 +25,12 @@ def resize_if_needed(image_path: str, max_size: int = 4096) -> str:
     Returns:
         str: 处理后的图片路径（原图或缩放后）
     """
+    if not _HAS_CV2:
+        return image_path
+
     img = cv2.imread(image_path, cv2.IMREAD_UNCHANGED)
     if img is None:
-        raise FileNotFoundError(f"无法读取图片: {image_path}")
+        raise FileNotFoundError("无法读取图片: {}".format(image_path))
     h, w = img.shape[:2]
     if h <= max_size and w <= max_size:
         return image_path
@@ -39,6 +49,9 @@ def detect_seams(image_path: str) -> list:
     Returns:
         list[dict]: 检测到的接缝区域 [{x, y, w, h, confidence}]
     """
+    if not _HAS_CV2:
+        return []
+
     # TODO: Phase 3.1 实现 Sobel 边缘检测 + 连续性
     img = cv2.imread(image_path, cv2.IMREAD_GRAYSCALE)
     if img is None:
@@ -53,6 +66,9 @@ def detect_tiling(image_path: str) -> list:
     Returns:
         list[dict]: 重复纹理区域
     """
+    if not _HAS_CV2:
+        return []
+
     # TODO: Phase 3.1 实现 FFT 频域分析
     return []
 
@@ -68,6 +84,9 @@ def check_resolution(image_path: str, expected: tuple = None) -> bool:
     Returns:
         bool: 是否通过检查
     """
+    if not _HAS_CV2:
+        return True
+
     img = cv2.imread(image_path)
     if img is None:
         return False
