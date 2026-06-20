@@ -1,32 +1,11 @@
-﻿{
+{
     "llm": {
         "base_url": "https://api.openai.com/v1",
         "api_key": "",
         "model": "gpt-4o"
     },
     "comfyui": {
-        "base_url": "http://localhost:8188",
-        "node_mapping": {
-            "prompt_node": {
-                "locate_by": "class_type",
-                "class_type": "CLIPTextEncode",
-                "field": "text",
-                "fallback_title": "正向提示词"
-            },
-            "reference_image_node": {
-                "locate_by": "class_type",
-                "class_type": "LoadImage",
-                "field": "image",
-                "fallback_title": "参考图"
-            },
-            "output_nodes": {
-                "base_color": {"class_type": "SaveImage", "title_contains": "base_color"},
-                "normal": {"class_type": "SaveImage", "title_contains": "normal"},
-                "roughness": {"class_type": "SaveImage", "title_contains": "roughness"},
-                "metallic": {"class_type": "SaveImage", "title_contains": "metallic"},
-                "ambient_occlusion": {"class_type": "SaveImage", "title_contains": "ao"}
-            }
-        }
+        "base_url": "http://localhost:8188"
     },
     "naming_rules": {
         "base_color": "base_color.{ext}",
