@@ -1,32 +1,32 @@
-ï»¿# MatAgent â€” UI ä¸»é¢æ¿ï¼ˆDock Widgetï¼‰
+# MatAgent ¡ª UI Ö÷Ãæ°å£¨Dock Widget£©
 # 
-# æä¾›ï¼šå‚è€ƒå›¾å¯¼å…¥ã€é£æ ¼å‚æ•°è°ƒèŠ‚ã€åˆ†æ/ç”ŸæˆæŒ‰é’®ã€è¿›åº¦æ¡ã€
-#       å†å²ç‰ˆæœ¬æµè§ˆã€è´¨æ£€æŠ¥å‘ŠæŸ¥çœ‹ã€å¯¼å‡ºæ§åˆ¶
+# Ìá¹©£º²Î¿¼Í¼µ¼Èë¡¢·ç¸ñ²ÎÊıµ÷½Ú¡¢·ÖÎö/Éú³É°´Å¥¡¢½ø¶ÈÌõ¡¢
+#       ÀúÊ·°æ±¾ä¯ÀÀ¡¢ÖÊ¼ì±¨¸æ²é¿´¡¢µ¼³ö¿ØÖÆ
 #
 
-from PySide6 import QtWidgets, QtCore, QtGui
+from PySide2 import QtWidgets, QtCore, QtGui
 
 
 class MainPanel(QtWidgets.QWidget):
-    """MatAgent ä¸»é¢æ¿ â€” SP Dock Widget"""
+    """MatAgent Ö÷Ãæ°å ¡ª SP Dock Widget"""
 
     def __init__(self, parent=None, config=None):
         super().__init__(parent)
         self.config = config or {}
-        self.setWindowTitle("MatAgent â€” æ™ºèƒ½æè´¨ç”Ÿæˆ")
+        self.setWindowTitle("MatAgent ¡ª ÖÇÄÜ²ÄÖÊÉú³É")
         self.setMinimumWidth(320)
         self._setup_ui()
 
     def _setup_ui(self):
         layout = QtWidgets.QVBoxLayout(self)
 
-        # æ ‡é¢˜
-        title = QtWidgets.QLabel("<h2>MatAgent</h2><p>å‚è€ƒå›¾ â†’ é£æ ¼åˆ†æ â†’ æè´¨ç”Ÿæˆ</p>")
+        # ±êÌâ
+        title = QtWidgets.QLabel("<h2>MatAgent</h2><p>²Î¿¼Í¼ ¡ú ·ç¸ñ·ÖÎö ¡ú ²ÄÖÊÉú³É</p>")
         title.setWordWrap(True)
         layout.addWidget(title)
 
-        # å ä½ï¼šåç»­ Phase 1.4 å®ç°å®Œæ•´ UI
-        placeholder = QtWidgets.QLabel("UI å¼€å‘ä¸­ï¼ˆPhase 1.4ï¼‰...")
+        # Õ¼Î»£ººóĞø Phase 1.4 ÊµÏÖÍêÕû UI
+        placeholder = QtWidgets.QLabel("UI ¿ª·¢ÖĞ£¨Phase 1.4£©...")
         placeholder.setAlignment(QtCore.Qt.AlignCenter)
         layout.addWidget(placeholder)
 

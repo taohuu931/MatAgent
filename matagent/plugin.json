@@ -1,8 +1,8 @@
-ï»¿{
+{
     "name": "MatAgent",
     "version": "0.1.0",
     "author": "MatAgent Team",
-    "description": "Substance Painter æ™ºèƒ½æè´¨ç”Ÿæˆæ’ä»¶ â€” å‚è€ƒå›¾è¾“å…¥ â†’ LLMé£Žæ ¼åˆ†æž â†’ ComfyUIæè´¨ç”Ÿæˆ â†’ äººå·¥ç¼–è¾‘ â†’ è‡ªåŠ¨è´¨æ£€ â†’ ç‰ˆæœ¬ç®¡ç† â†’ èµ„äº§å¯¼å‡º",
+    "description": "Substance Painter ÖÇÄÜ²ÄÖÊÉú³É²å¼þ ¡ª ²Î¿¼Í¼ÊäÈë ¡ú LLM·ç¸ñ·ÖÎö ¡ú ComfyUI²ÄÖÊÉú³É ¡ú ÈË¹¤±à¼­ ¡ú ×Ô¶¯ÖÊ¼ì ¡ú °æ±¾¹ÜÀí ¡ú ×Ê²úµ¼³ö",
     "url": "https://github.com/MatAgent/MatAgent",
     "min_host_version": "8.3.1",
     "python_version": ">=3.10",
@@ -10,6 +10,6 @@
         "requests>=2.28",
         "opencv-python>=4.8",
         "Pillow>=10.0",
-        "PySide6>=6.5"
+        "PySide2>=6.5"
     ]
 }
