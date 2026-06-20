@@ -2,14 +2,12 @@
     "name": "MatAgent",
     "version": "0.1.0",
     "author": "MatAgent Team",
-    "description": "Substance Painter 智能材质生成插件 — 参考图输入 → LLM风格分析 → ComfyUI材质生成 → 人工编辑 → 自动质检 → 版本管理 → 资产导出",
-    "url": "https://github.com/MatAgent/MatAgent",
-    "min_host_version": "8.3.1",
-    "python_version": ">=3.10",
-    "dependencies": [
+    "description": "Substance Painter AI material generation plugin",
+    "url": "",
+    "requires": [
         "requests>=2.28",
         "opencv-python>=4.8",
         "Pillow>=10.0",
-        "PySide2>=6.5"
+        "PySide2"
     ]
 }
