@@ -1,4 +1,4 @@
-﻿# MatAgent — 主面板 Dock Widget
+# MatAgent — 主面板 Dock Widget
 #
 # 两步工作流：分析 → 查看/编辑提示词 → 生成
 #
@@ -309,7 +309,7 @@ class MainPanel(QtWidgets.QWidget):
 
         self._analysis_group.setVisible(True)
         self._progress.setValue(100)
-        self._status.setText("✅ 分析完成 — 请检查并编辑提示词，然后点击"生成材质"")
+        self._status.setText("✅ 分析完成 — 请检查并编辑提示词，然后点击\"生成材质\"")
         self._status.setStyleSheet("color: #4caf50;")
         self._analyze_btn.setEnabled(True)
         self._generate_btn.setEnabled(True)

@@ -25,6 +25,20 @@ DEFAULT_CHANNEL_MAP = {
     "ambient_occlusion": "ambient_occlusion",
 }
 
+# Chord / SD 工作流常见输出文件名 → 标准通道名
+_CHANNEL_ALIASES = {
+    "basecolor": "base_color",
+    "albedo": "base_color",
+    "diffuse": "base_color",
+    "metalness": "metallic",
+    "metallic": "metallic",
+    "normal": "normal",
+    "roughness": "roughness",
+    "height": "ambient_occlusion",
+    "ao": "ambient_occlusion",
+    "ambient_occlusion": "ambient_occlusion",
+}
+
 
 class ComfyUIClient:
     """ComfyUI API 客户端"""
@@ -36,7 +50,7 @@ class ComfyUIClient:
         self.on_progress = None  # callable(0.0~1.0)
 
     def _load_workflow(self) -> dict:
-        """加载内嵌 Chord 工作流 JSON（跳过注释行）"""
+        """加载内嵌 Chord 工作流 JSON"""
         workflow_path = os.path.join(
             os.path.dirname(os.path.dirname(__file__)),
             "comfyui_workflows",
@@ -46,28 +60,13 @@ class ComfyUIClient:
             return {}
 
         with open(workflow_path, "r", encoding="utf-8") as f:
-            raw = f.read()
-
-        # 去除单行 # 注释，保留合法 JSON
-        lines = []
-        for line in raw.splitlines():
-            stripped = line.strip()
-            if stripped.startswith("#"):
-                continue
-            lines.append(line)
-        clean = "\n".join(lines)
-
-        try:
-            return json.loads(clean)
-        except json.JSONDecodeError:
-            return {}
+            return json.load(f)
 
     def _find_node_by_class(self, class_type: str) -> Optional[dict]:
         """在工作流中查找指定 class_type 的节点"""
         for node_id, node in self._workflow.get("nodes", {}).items():
             if isinstance(node, dict) and node.get("class_type") == class_type:
                 return node_id, node
-        # Also try the list format
         nodes = self._workflow.get("nodes", [])
         if isinstance(nodes, list):
             for node in nodes:
@@ -88,7 +87,7 @@ class ComfyUIClient:
         提交工作流到 ComfyUI。
 
         Args:
-            prompt_text: 正向提示词（注入到 CLIPTextEncode 节点）
+            prompt_text: 正向提示词（仅当工作流含 CLIPTextEncode 节点时注入）
             reference_image_path: 参考图路径（注入到 LoadImage 节点）
 
         Returns:
@@ -96,7 +95,7 @@ class ComfyUIClient:
         """
         workflow = json.loads(json.dumps(self._workflow))  # deep copy
 
-        # 注入 prompt 文本到 CLIPTextEncode 节点
+        # 注入 prompt 文本到 CLIPTextEncode 节点（纯图生模型可能没有此节点）
         self._inject_prompt(workflow, prompt_text)
 
         # 注入参考图路径到 LoadImage 节点
@@ -113,7 +112,10 @@ class ComfyUIClient:
         return prompt_id
 
     def _inject_prompt(self, workflow: dict, prompt_text: str):
-        """在 workflow JSON 中查找 CLIPTextEncode 节点并设置文本"""
+        """在 workflow JSON 中查找 CLIPTextEncode 节点并设置文本。
+
+        如果工作流中没有 CLIPTextEncode（例如纯图生模型 Chord），则静默跳过。
+        """
         nodes = workflow.get("nodes", [])
         if isinstance(nodes, list):
             for node in nodes:
@@ -122,7 +124,6 @@ class ComfyUIClient:
                     if widgets:
                         widgets[0] = prompt_text
                     return
-        # dict-style nodes
         nodes_dict = workflow.get("nodes", {})
         if isinstance(nodes_dict, dict):
             for node_id, node in nodes_dict.items():
@@ -142,7 +143,6 @@ class ComfyUIClient:
                     if widgets:
                         widgets[0] = filename
                     return
-        # dict-style nodes
         nodes_dict = workflow.get("nodes", {})
         if isinstance(nodes_dict, dict):
             for node_id, node in nodes_dict.items():
@@ -170,7 +170,6 @@ class ComfyUIClient:
             if status.get("completed", False):
                 return 1.0
 
-            # 从 outputs 推算进度
             outputs = history.get("outputs", {})
             total_nodes = len(self._get_all_node_ids())
             done_nodes = len(outputs)
@@ -203,7 +202,6 @@ class ComfyUIClient:
         outputs = history.get("outputs", {})
 
         textures = {}
-        # 遍历输出节点，下载图片
         for node_id, node_output in outputs.items():
             images = node_output.get("images", [])
             for img_info in images:
@@ -211,7 +209,6 @@ class ComfyUIClient:
                 subfolder = img_info.get("subfolder", "")
                 img_type = img_info.get("type", "")
 
-                # 下载图片
                 params = {"filename": filename, "subfolder": subfolder, "type": img_type}
                 img_resp = requests.get(
                     f"{self.base_url}/view",
@@ -221,23 +218,37 @@ class ComfyUIClient:
                 img_resp.raise_for_status()
                 img = Image.open(BytesIO(img_resp.content))
 
-                # 按通道映射命名
                 channel = self._guess_channel(filename, node_id)
                 textures[channel] = img
 
         return textures
 
     def _guess_channel(self, filename: str, node_id: str) -> str:
-        """根据文件名或节点 ID 猜测 PBR 通道名称"""
+        """根据文件名猜测 PBR 通道名称，支持 Chord / SD 常见别名。
+
+        优先级：精确别名匹配 → 子串匹配 → channel_map 回退
+        """
         lower = filename.lower()
+
+        # 1) 精确别名匹配（去除扩展名和序号后比对）
+        stem = os.path.splitext(lower)[0]
+        # 去掉 ComfyUI 自动追加的序号后缀，例如 basecolor_00001 → basecolor
+        stem_clean = re.sub(r"_\d{5}$", "", stem)
+
+        for alias, canonical in _CHANNEL_ALIASES.items():
+            if stem_clean == alias or stem_clean.startswith(alias + "_"):
+                return canonical
+
+        # 2) 子串匹配（兼容带前缀/后缀的文件名）
         for channel in ["base_color", "normal", "roughness", "metallic", "ambient_occlusion"]:
             if channel.replace("_", "") in lower.replace("_", "").replace("-", ""):
                 return channel
-        # 回退：用 channel_map 的 reverse 查找
+
+        # 3) 用 channel_map 反向查找
         for ch, mapped in self.channel_map.items():
             if mapped == node_id:
                 return ch
-        # 最终回退
+
         return f"output_{node_id}"
 
     def cancel(self, prompt_id: str = ""):
