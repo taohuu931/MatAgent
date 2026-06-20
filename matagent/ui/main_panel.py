@@ -58,10 +58,6 @@ class MainPanel(QtWidgets.QWidget):
         self._analyze_btn.setStyleSheet("QPushButton { font-weight: bold; }")
         layout.addWidget(self._analyze_btn)
 
-        # Cancel button
-        self._cancel_btn = QtWidgets.QPushButton("取消")
-        self._cancel_btn.setEnabled(False)
-        layout.addWidget(self._cancel_btn)
 
         # Progress bar
         self._progress = QtWidgets.QProgressBar()
@@ -86,6 +82,11 @@ class MainPanel(QtWidgets.QWidget):
         self._generate_btn.setStyleSheet("QPushButton { font-weight: bold; }")
         self._generate_btn.setEnabled(False)
         layout.addWidget(self._generate_btn)
+
+        # Cancel button (works for both analyze and generate)
+        self._cancel_btn = QtWidgets.QPushButton("取消")
+        self._cancel_btn.setEnabled(False)
+        layout.addWidget(self._cancel_btn)
 
         # ---- 生成结果区域（初始隐藏） ----
         self._results_label = QtWidgets.QLabel("")
