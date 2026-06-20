@@ -3,7 +3,13 @@
 # 功能：接缝检测、重复纹理检测、分辨率检查
 #
 
-import numpy as np
+# numpy 懒加载（cv2 依赖项，cv2 不可用时无需 numpy）
+try:
+    import numpy as np
+    _HAS_NUMPY = True
+except ImportError:
+    np = None
+    _HAS_NUMPY = False
 
 # cv2 为可选依赖（仅在 SP 环境或手动安装后可用）
 try:

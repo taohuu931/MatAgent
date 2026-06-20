@@ -1,4 +1,4 @@
-﻿
+
 # === vendor 依赖（内嵌纯 Python 库，零安装） ===
 import sys as _sys, os as _os
 _vendor_dir = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "vendor")

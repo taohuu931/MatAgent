@@ -1,8 +1,8 @@
 {
     "llm": {
-        "base_url": "https://api.deepseek.com",
-        "api_key": "sk-213b5b3b261748c0a6ea8a48d34f439b",
-        "model": "deepseek-v4-pro"
+        "base_url": "https://api.siliconflow.cn/v1",
+        "api_key": "sk-dgqbcmsiwqdpvhzihjdkdhakywbmrxlvkgzpxzxtcmoiwqlv",
+        "model": "moonshotai/Kimi-K2.7-Code"
     },
     "comfyui": {
         "base_url": "http://localhost:8188"

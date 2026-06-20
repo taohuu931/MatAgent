@@ -49,7 +49,7 @@ class LLMClient:
                         "type": "image_url",
                         "image_url": {
                             "url": f"data:image/png;base64,{image_b64}",
-                            "detail": "high",
+                            "detail": "auto",
                         },
                     },
                 ],
@@ -63,10 +63,7 @@ class LLMClient:
         }
 
         if response_schema:
-            payload["response_format"] = {
-                "type": "json_schema",
-                "json_schema": response_schema,
-            }
+            payload["response_format"] = {"type": "json_object"}
 
         resp = requests.post(
             f"{self.base_url}/chat/completions",
@@ -76,6 +73,7 @@ class LLMClient:
             },
             json=payload,
             timeout=self.timeout,
+            proxies={"http": None, "https": None},
         )
         resp.raise_for_status()
         data = resp.json()

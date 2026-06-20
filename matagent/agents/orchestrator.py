@@ -6,6 +6,7 @@
 
 import threading
 import enum
+import traceback
 
 
 class PipelineState(enum.Enum):
@@ -110,6 +111,7 @@ class Orchestrator:
             elif self.on_complete:
                 self.on_complete(self._result)
         except Exception as e:
+            traceback.print_exc()
             self._set_state(PipelineState.ERROR, str(e), 0)
             sigs = getattr(self, "_signals", None)
             if sigs is not None:
@@ -131,6 +133,7 @@ class Orchestrator:
             elif self.on_complete:
                 self.on_complete(self._result)
         except Exception as e:
+            traceback.print_exc()
             self._set_state(PipelineState.ERROR, str(e), 0)
             sigs = getattr(self, "_signals", None)
             if sigs is not None:
@@ -162,6 +165,7 @@ class Orchestrator:
             elif self.on_complete:
                 self.on_complete(self._result)
         except Exception as e:
+            traceback.print_exc()
             self._set_state(PipelineState.ERROR, str(e), 0)
             sigs = getattr(self, "_signals", None)
             if sigs is not None:
