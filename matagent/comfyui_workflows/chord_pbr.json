@@ -1,0 +1,16 @@
+﻿# MatAgent — Chord PBR 工作流 JSON
+#
+# 内嵌 ComfyUI Chord 工作流定义。
+# 用户需自行下载 Chord 模型权重并放入 ComfyUI models/ 目录。
+#
+# 此文件在运行时由 comfyui_client.py 加载，动态替换：
+#   - prompt_node → prompt 文本
+#   - reference_image_node → 参考图路径
+#   - output_nodes → 提取 Base Color, Normal, Roughness, Metallic, AO
+#
+
+{
+    "note": "Placeholder — 请替换为完整的 Chord PBR 工作流 JSON",
+    "nodes": [],
+    "links": []
+}
