@@ -78,7 +78,6 @@ class MainPanel(QtWidgets.QWidget):
 
         # ---- 分析结果区域（初始隐藏） ----
         self._analysis_group = self._build_analysis_result_section()
-        self._analysis_group.setVisible(False)
         layout.addWidget(self._analysis_group)
 
         # Step 2 button
@@ -173,7 +172,7 @@ class MainPanel(QtWidgets.QWidget):
         gl.addWidget(QtWidgets.QLabel("<b>生成提示词 (可编辑):</b>"))
         self._prompt_edit = QtWidgets.QTextEdit()
         self._prompt_edit.setMinimumHeight(100)
-        self._prompt_edit.setPlaceholderText("LLM 生成的提示词将显示在这里，你可以修改后再生成...")
+        self._prompt_edit.setPlaceholderText("请先点击上方「分析并生成提示词」按钮，LLM 生成的提示词将显示在这里，你可以编辑后再生成...")
         self._prompt_edit.setStyleSheet("QTextEdit { font-family: 'Consolas', 'Courier New', monospace; font-size: 12px; }")
         gl.addWidget(self._prompt_edit)
 
@@ -247,7 +246,7 @@ class MainPanel(QtWidgets.QWidget):
         self._orchestrator.on_complete = self._on_analysis_complete
         self._orchestrator.on_error = self._on_error
 
-        self._analysis_group.setVisible(False)
+        # analysis result section (always visible, populated after analysis)
         self._results_label.setVisible(False)
         self._analyze_btn.setEnabled(False)
         self._generate_btn.setEnabled(False)
