@@ -104,11 +104,17 @@ class Orchestrator:
                 return
             self._result = {"analysis": analysis}
             self._set_state(PipelineState.DONE, "分析完成，请查看并确认提示词", 100)
-            if self.on_complete:
+            sigs = getattr(self, "_signals", None)
+            if sigs is not None:
+                sigs.complete.emit(self._result)
+            elif self.on_complete:
                 self.on_complete(self._result)
         except Exception as e:
             self._set_state(PipelineState.ERROR, str(e), 0)
-            if self.on_error:
+            sigs = getattr(self, "_signals", None)
+            if sigs is not None:
+                sigs.error.emit(str(e))
+            elif self.on_error:
                 self.on_error(str(e))
 
     def _run_generation_only(self, prompt_text, reference_image_path):
@@ -119,11 +125,17 @@ class Orchestrator:
                 return
             self._result = {"textures": textures}
             self._set_state(PipelineState.DONE, "材质生成完成", 100)
-            if self.on_complete:
+            sigs = getattr(self, "_signals", None)
+            if sigs is not None:
+                sigs.complete.emit(self._result)
+            elif self.on_complete:
                 self.on_complete(self._result)
         except Exception as e:
             self._set_state(PipelineState.ERROR, str(e), 0)
-            if self.on_error:
+            sigs = getattr(self, "_signals", None)
+            if sigs is not None:
+                sigs.error.emit(str(e))
+            elif self.on_error:
                 self.on_error(str(e))
 
     def _run_pipeline(self, reference_image, description, style_params):
@@ -144,11 +156,17 @@ class Orchestrator:
 
             self._result = {"analysis": analysis, "textures": textures}
             self._set_state(PipelineState.DONE, "材质生成完成", 100)
-            if self.on_complete:
+            sigs = getattr(self, "_signals", None)
+            if sigs is not None:
+                sigs.complete.emit(self._result)
+            elif self.on_complete:
                 self.on_complete(self._result)
         except Exception as e:
             self._set_state(PipelineState.ERROR, str(e), 0)
-            if self.on_error:
+            sigs = getattr(self, "_signals", None)
+            if sigs is not None:
+                sigs.error.emit(str(e))
+            elif self.on_error:
                 self.on_error(str(e))
 
     def _do_analyze(self, reference_image: str, description: str, style_params: dict) -> dict:
@@ -186,5 +204,9 @@ class Orchestrator:
 
     def _set_state(self, state: PipelineState, message: str = "", percent: int = 0):
         self.state = state
-        if self.on_progress:
+        # Prefer Qt Signals (cross-thread safe), fall back to callback
+        sigs = getattr(self, "_signals", None)
+        if sigs is not None:
+            sigs.progress.emit(state, message or state.value, percent)
+        elif self.on_progress:
             self.on_progress(state, message or state.value, percent)
