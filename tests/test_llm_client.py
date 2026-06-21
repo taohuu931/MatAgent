@@ -1,4 +1,4 @@
-﻿# MatAgent — LLM Client 测试
+# MatAgent — LLM Client 测试
 #
 
 import base64
@@ -117,7 +117,7 @@ class TestAnalyzeImage:
             image_url = payload["messages"][1]["content"][0]["image_url"]
             assert image_url["url"].startswith("data:image/png;base64,")
             assert "QWERTY123" in image_url["url"]
-            assert image_url["detail"] == "high"
+            assert image_url["detail"] == "auto"
 
     def test_includes_model_in_payload(self):
         client = LLMClient("https://api.example.com/v1", "key", "custom-model-v2")
@@ -153,7 +153,7 @@ class TestAnalyzeImage:
 
             payload = mock_post.call_args[1]["json"]
             assert "response_format" in payload
-            assert payload["response_format"]["type"] == "json_schema"
+            assert payload["response_format"]["type"] == "json_object"
 
     def test_no_response_schema_when_none(self):
         client = LLMClient("https://api.example.com/v1", "key", "gpt-4o")

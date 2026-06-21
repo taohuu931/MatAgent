@@ -147,6 +147,132 @@
 
 ---
 
+
+
+## Phase 1.7：真 Agent 改造（ReAct 循环 + Tool Calling）
+
+> **目标**：在不破坏现有 Analyzer / Generator / Inspector 代码结构的前提下，给 Orchestrator 加上 LLM 驱动的 ReAct 调度循环，使其拥有真正的 Tool Calling 能力和自适应决策回路。
+>
+> **核心原则**：现有 `agents/*.py` 的 `run()` 方法一个字不改，它们直接作为 Tool 的实现体。质检（Inspector）部分沿用硬编码规则引擎，不引入 LLM。
+>
+> **代号**：Phase 1.7（位于 Phase 1 之后、Phase 2 之前，是架构升级而非新增模块）
+
+### 1.7.1 ReAct 调度循环 🔴
+
+> 改动文件：`agents/orchestrator.py`
+
+新增 **ReAct 状态循环**，替换目前固定的三步硬编码顺序。
+
+**状态变更**：
+```
+class PipelineState(enum.Enum):
+    IDLE = "idle"
+    ANALYZING = "analyzing"
+    GENERATING = "generating"
+    INSPECTING = "inspect"        # 新增
+    RETRYING = "retrying"         # 新增
+    EVALUATING = "evaluating"     # 新增
+    DONE = "done"
+    ERROR = "error"
+    CANCELLED = "cancelled"
+```
+
+**新增方法 `_think_and_act()`**：
+
+```
+_run_pipeline() 改为：
+  1. _do_analyze()                  # 现有逻辑不变
+  2. _think_and_act(context)        # 新增循环
+  3. _result / 回调                 # 现有逻辑不变
+
+_think_and_act(context) 循环：
+  while True:
+    if cancel: return
+    # 向 LLM 发送当前上下文 + 工具列表
+    # LLM 返回 tool_call：
+    #   "analyze"  → 补充分析
+    #   "generate" → 调 ComfyUI
+    #   "inspect"  → 跑质检
+    #   "retry"    → 用不同参数重跑生成
+    #   "done"     → 循环终止
+    #   "abort"    → 循环终止（无法完成）
+    # 执行对应工具函数，更新 context
+```
+
+**上下文对象 `AgentContext`**：
+```
+@dataclass
+class AgentContext:
+    analysis: dict = None
+    style_params: dict = None
+    textures: dict = None
+    qc_report: QCReport = None
+    retry_count: int = 0
+    history: list = field(default_factory=list)
+    user_description: str = ""
+    error_info: str = ""
+    reference_image: str = ""
+```
+
+**校验条件**：
+- 首次必须从 "analyze" 或 "generate" 开始
+- retry_count >= 3 时强制终止
+- analyze 和 generate 不可连续调用超过 1 次
+
+### 1.7.2 Tool Registry & Tool Calling 支持 🔴
+
+> 改动：`agents/orchestrator.py`（ToolRegistry）+ `agents/inspector.py`（补全 run()）
+
+**LLM Tool Calling**（新增到 `services/llm_client.py`）：
+```
+def chat_with_tools(
+    self, messages: list[dict], tools: list[dict], temperature: float = 0.0,
+) -> dict:
+    """发送支持 tool calling 的 Chat Completions 请求。返回 tool_call 或 content。"""
+```
+
+### 1.7.3 质检补全 + 反馈回路 🟡
+
+> 改动：`agents/inspector.py`
+
+补全 `Inspector.run()`（硬编码规则引擎，不引入 LLM）。
+
+**反馈回路**：质检失败 → LLM 判断严重程度 → 轻度: done / 严重: 重试 generate / 关键: 回退 analyze
+
+### 1.7.4 测试覆盖 🟡
+
+> 改动：`tests/test_orchestrator.py` + 新增 `tests/test_react_loop.py`
+
+### 1.7.5 改动总览
+
+| 文件 | 改动类型 | 说明 |
+|------|---------|------|
+| `agents/orchestrator.py` | **核心改动** | ReAct 循环、ToolRegistry、AgentContext、_think_and_act() |
+| `agents/inspector.py` | **补全** | 填写 run() 硬编码质检逻辑 |
+| `services/llm_client.py` | **新增方法** | chat_with_tools() |
+| `agents/analyzer.py` | 无改动 | 保持现有 run()，作 tool 实现体 |
+| `agents/generator.py` | 无改动 | 保持现有 run()，作 tool 实现体 |
+| `tests/test_orchestrator.py` | 新增测试类 | TestReActLoop |
+| `tests/test_react_loop.py` | 新增文件 | 独立 ReAct & Tool Calling 测试 |
+
+### 与现有架构的兼容性
+
+- `run_analysis()` / `run_generation()` 两步独立接口保持不动
+- `run()` 一键流水线内部改为走 `_think_and_act()`，对外接口不变
+- `PipelineState.DONE` / `ERROR` / `CANCELLED` 语义不变
+- 回调签名 `on_progress` / `on_complete` / `on_error` 不变
+
+### Phase 1.7 完成标志
+
+- [ ] Orchestrator 新增 ReAct 循环，能根据 LLM 决策调用 analyze / generate / inspect
+- [ ] LLMClient 新增 chat_with_tools()，支持 Tool Calling 请求
+- [ ] Inspector.run() 补全硬编码质检逻辑（分辨率/命名/接缝/重复检测）
+- [ ] 质检失败后 LLM 自主决定重试、继续或中止
+- [ ] retry_count >= 3 时强制终止
+- [ ] 两阶段独立接口（run_analysis / run_generation）保持不动
+- [ ] 所有现有测试通过，新增 ReAct 循环测试覆盖主要分支
+
+---
 ## Phase 2：版本管理
 
 > **目标**：每个关键阶段存快照，可浏览历史、对比差异、一键回滚。

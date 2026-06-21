@@ -1,4 +1,4 @@
-﻿# MatAgent — Orchestrator 状态机测试
+# MatAgent — Orchestrator 状态机测试
 #
 
 import pytest
@@ -11,7 +11,7 @@ from matagent.agents.orchestrator import Orchestrator, PipelineState
 class TestPipelineState:
     def test_all_states_defined(self):
         states = {s.value for s in PipelineState}
-        assert states == {"idle", "analyzing", "generating", "done", "error", "cancelled"}
+        assert states == {"idle", "analyzing", "generating", "inspect", "retrying", "evaluating", "done", "error", "cancelled"}
 
 
 class TestOrchestratorInit:

@@ -1,0 +1,5 @@
+[
+  {"prompt": "整理我们刚才关于Agent架构的对话为Obsidian笔记", "expectations": ["output is a .md file", "contains headers and tables", "no conversational artifacts"]},
+  {"prompt": "Extract key technical decisions from our discussion into a note", "expectations": ["decision records section present", "comparative statements preserved", "no filler text"]},
+  {"prompt": "把以上关于Context Window管理的内容整理成知识笔记", "expectations": ["multiple strategies listed with tradeoffs", "code blocks for implementation", "MatAgent-specific recommendations included"]}
+]
