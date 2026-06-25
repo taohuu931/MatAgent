@@ -1,7 +1,9 @@
 ﻿# MatAgent — ComfyUI API 客户端
 #
 # 功能：提交 Chord PBR 工作流、轮询进度、获取生成结果
-# 工作流 JSON 内嵌于 comfyui_workflows/chord_pbr.json
+# 工作流 JSON 支持两种格式：
+#   - 工作流保存格式（nodes 数组 + links 数组）：自动转换到 API 格式
+#   - API prompt 格式（node_id → {class_type, inputs}）：直接使用
 #
 
 import json
@@ -21,6 +23,39 @@ try:
 except ImportError:
     Image = None
     _HAS_PIL = False
+
+
+# 常用节点类型的 widget_values → inputs 名称映射
+# ComfyUI API 格式中，widget 值以 input 名称作为 key，
+# 但工作流保存格式的 widgets_values 是位置数组。
+# 这里列出需要显式设置 widget 值的节点类型映射。
+_WIDGET_INPUT_NAMES = {
+    "ChordLoadModel":         ["ckpt_name"],
+    "LoadImage":              ["image"],
+    "SaveImage":              ["filename_prefix"],
+    "CLIPTextEncode":         ["text"],
+    "CheckpointLoaderSimple": ["ckpt_name"],
+    "EmptyLatentImage":       ["width", "height", "batch_size"],
+    "VAEDecode":              [],
+    "VAEEncode":              [],
+    "KSampler":               ["seed", "steps", "cfg", "sampler_name", "scheduler", "denoise"],
+    "VAELoader":              ["vae_name"],
+    "CLIPSetLastLayer":       ["stop_at_clip_layer"],
+}
+
+# SaveImage 类型节点（含 SaveImage 子类）的默认 widget→input 映射
+_SAVEIMAGE_WIDGET_INPUTS = ["filename_prefix"]
+
+
+def _widget_position_to_input_name(class_type: str, pos: int) -> Optional[str]:
+    """根据节点类型和 widget 位置返回对应的 inputs 名称，未知类型返回 None。"""
+    mapping = _WIDGET_INPUT_NAMES.get(class_type)
+    if mapping is not None and pos < len(mapping):
+        return mapping[pos]
+    # 回退：SaveImage 子类继承父类映射
+    if pos < len(_SAVEIMAGE_WIDGET_INPUTS):
+        return _SAVEIMAGE_WIDGET_INPUTS[pos]
+    return None
 
 
 # ComfyUI 输出节点 ID 到 PBR 通道的映射（用户在 chord_pbr.json 中配置）
@@ -61,7 +96,7 @@ class ComfyUIClient:
         workflow_path = os.path.join(
             os.path.dirname(os.path.dirname(__file__)),
             "comfyui_workflows",
-            "chord_pbr.json",
+            "chord_image_to_material.json",
         )
         if not os.path.exists(workflow_path):
             return {}
@@ -90,8 +125,7 @@ class ComfyUIClient:
             return False
 
     def submit_workflow(self, prompt_text: str, reference_image_path: str) -> str:
-        """
-        提交工作流到 ComfyUI。
+        """提交工作流到 ComfyUI。
 
         Args:
             prompt_text: 正向提示词（仅当工作流含 CLIPTextEncode 节点时注入）
@@ -102,61 +136,137 @@ class ComfyUIClient:
         """
         workflow = json.loads(json.dumps(self._workflow))  # deep copy
 
-        # 注入 prompt 文本到 CLIPTextEncode 节点（纯图生模型可能没有此节点）
-        self._inject_prompt(workflow, prompt_text)
+        # 判断工作流格式：API prompt 格式（顶层是 node_id → node 的 dict）or 保存格式
+        if self._is_save_format(workflow):
+            api_prompt = self._convert_save_to_api(workflow)
+        elif self._is_api_prompt_format(workflow):
+            api_prompt = workflow
+        else:
+            raise RuntimeError("无法识别的工作流格式：缺少 nodes 字段和有效的 API prompt 字段")
+
+        # 注入 prompt 文本到 CLIPTextEncode 节点
+        self._inject_prompt(api_prompt, prompt_text)
 
         # 注入参考图路径到 LoadImage 节点
-        self._inject_image(workflow, reference_image_path)
+        self._inject_image(api_prompt, reference_image_path)
 
         client_id = str(uuid.uuid4())
-        payload = {"prompt": workflow, "client_id": client_id}
+        payload = {"prompt": api_prompt, "client_id": client_id}
         resp = requests.post(f"{self.base_url}/prompt", json=payload, timeout=30)
-        resp.raise_for_status()
+        if not resp.ok:
+            try:
+                detail = resp.json()
+            except Exception:
+                detail = resp.text[:500]
+            raise RuntimeError(
+                f"ComfyUI 拒绝工作流 (HTTP {resp.status_code}): {detail}"
+            )
         data = resp.json()
         prompt_id = data.get("prompt_id", "")
         if not prompt_id:
             raise RuntimeError(f"ComfyUI 未返回 prompt_id: {data}")
         return prompt_id
 
-    def _inject_prompt(self, workflow: dict, prompt_text: str):
-        """在 workflow JSON 中查找 CLIPTextEncode 节点并设置文本。
+    # ---- 工作流格式检测与转换 ----
+
+    @staticmethod
+    def _is_save_format(workflow: dict) -> bool:
+        """判断是否为 ComfyUI 工作流保存格式（含 nodes 列表 + links 列表）。"""
+        return isinstance(workflow.get("nodes"), list) and isinstance(workflow.get("links"), list)
+
+    @staticmethod
+    def _is_api_prompt_format(workflow: dict) -> bool:
+        """判断是否为 API prompt 格式（所有 value 含 class_type 的 string→dict 映射）。"""
+        if not isinstance(workflow, dict):
+            return False
+        count = 0
+        for _key, val in workflow.items():
+            if not isinstance(val, dict) or "class_type" not in val:
+                return False
+            count += 1
+            if count >= 3:
+                break
+        return count > 0
+
+    def _convert_save_to_api(self, workflow: dict) -> dict:
+        """将 ComfyUI 工作流保存格式转换为 API prompt 格式。
+
+        保存格式结构：
+            { "nodes": [{id, type, inputs: [{name, link}], widgets_values: [...]}, ...],
+              "links": [[link_id, from_id, from_slot, to_id, to_slot, link_type], ...] }
+
+        API prompt 格式：
+            { "node_id": { "class_type": "...", "inputs": { "input_name": value or [from_id, slot] } } }
+        """
+        nodes = workflow.get("nodes", [])
+        links = workflow.get("links", [])
+
+        # 构建 link 映射：link_id → (source_node_id_str, source_slot)
+        link_map = {}
+        for link in links:
+            link_id, from_id, from_slot, _to_id, _to_slot, _link_type = link
+            link_map[link_id] = (str(from_id), from_slot)
+
+        api_prompt = {}
+
+        for node in nodes:
+            node_id = str(node["id"])
+            class_type = (
+                node.get("type")
+                or node.get("properties", {}).get("Node name for S&R")
+                or ""
+            )
+
+            inputs = {}
+
+            # 1) 处理 graph 连接：inputs 中带 link 的条目 → [source_id, slot]
+            for inp in node.get("inputs", []):
+                name = inp.get("name")
+                if not name:
+                    continue
+                link = inp.get("link")
+                if link is not None and link in link_map:
+                    source_id, source_slot = link_map[link]
+                    inputs[name] = [source_id, source_slot]
+
+            # 2) 处理 widget values：按位置映射到 input 名称
+            widgets = node.get("widgets_values", [])
+            for pos, value in enumerate(widgets):
+                input_name = _widget_position_to_input_name(class_type, pos)
+                if input_name is None:
+                    continue
+                # 仅当该 input 未被 graph 连接覆盖时写入
+                if input_name not in inputs:
+                    inputs[input_name] = value
+
+            api_prompt[node_id] = {
+                "class_type": class_type,
+                "inputs": inputs,
+            }
+
+        return api_prompt
+
+    # ---- 运行时注入 ----
+
+    def _inject_prompt(self, api_prompt: dict, prompt_text: str):
+        """在 API prompt 中查找 CLIPTextEncode 节点并设置文本。
 
         如果工作流中没有 CLIPTextEncode（例如纯图生模型 Chord），则静默跳过。
         """
-        nodes = workflow.get("nodes", [])
-        if isinstance(nodes, list):
-            for node in nodes:
-                if isinstance(node, dict) and node.get("type") in ("CLIPTextEncode",):
-                    widgets = node.get("widgets_values", [])
-                    if widgets:
-                        widgets[0] = prompt_text
+        for _node_id, node in api_prompt.items():
+            if isinstance(node, dict) and node.get("class_type") in ("CLIPTextEncode",):
+                if "inputs" in node and "text" in node["inputs"]:
+                    node["inputs"]["text"] = prompt_text
                     return
-        nodes_dict = workflow.get("nodes", {})
-        if isinstance(nodes_dict, dict):
-            for node_id, node in nodes_dict.items():
-                if isinstance(node, dict) and node.get("class_type") in ("CLIPTextEncode",):
-                    if "inputs" in node and "text" in node["inputs"]:
-                        node["inputs"]["text"] = prompt_text
-                        return
 
     def _inject_image(self, workflow: dict, image_path: str):
         """在 workflow JSON 中查找 LoadImage 节点并设置路径"""
         filename = os.path.basename(image_path)
-        nodes = workflow.get("nodes", [])
-        if isinstance(nodes, list):
-            for node in nodes:
-                if isinstance(node, dict) and node.get("type") in ("LoadImage",):
-                    widgets = node.get("widgets_values", [])
-                    if widgets:
-                        widgets[0] = filename
+        for _node_id, node in api_prompt.items():
+            if isinstance(node, dict) and node.get("class_type") in ("LoadImage",):
+                if "inputs" in node and "image" in node["inputs"]:
+                    node["inputs"]["image"] = filename
                     return
-        nodes_dict = workflow.get("nodes", {})
-        if isinstance(nodes_dict, dict):
-            for node_id, node in nodes_dict.items():
-                if isinstance(node, dict) and node.get("class_type") in ("LoadImage",):
-                    if "inputs" in node and "image" in node["inputs"]:
-                        node["inputs"]["image"] = filename
-                        return
 
     def get_progress(self, prompt_id: str) -> float:
         """

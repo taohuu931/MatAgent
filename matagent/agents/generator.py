@@ -90,7 +90,17 @@ class Generator:
             time.sleep(interval)
 
     def _save_textures(self, textures: dict) -> dict:
-        """将 PIL Image 保存到临时目录，返回通道名→路径映射"""
+        """将 PIL Image 保存到临时目录，返回通道名→路径映射。
+        已经是文件路径的值直接通过。
+        """
+        first_val = next(iter(textures.values())) if textures else None
+        if isinstance(first_val, str):
+            saved = {}
+            for channel, p in textures.items():
+                safe_channel = channel.replace(" ", "_").lower()
+                saved[safe_channel] = p
+            return saved
+
         self._temp_dir = tempfile.mkdtemp(prefix="matagent_")
         saved = {}
         for channel, img in textures.items():
@@ -101,13 +111,11 @@ class Generator:
             img.save(path, "PNG")
             saved[safe_channel] = path
         return saved
-
     # ---- SP 回填（必须在主线程调用） ----
 
     @staticmethod
     def backfill_to_texture_set(texture_set, saved_paths: dict):
-        """
-        将生成的贴图回填到 SP Texture Set。
+        """将生成的贴图回填到 SP Texture Set。
         
         **重要**: 此方法必须在 SP 主线程中调用。
         """
@@ -147,3 +155,4 @@ class Generator:
             except OSError:
                 pass
         self._temp_dir = None
+

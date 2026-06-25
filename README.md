@@ -8,6 +8,9 @@ Substance Painter AI Material Generation Plugin
 
 ### 1. Install dependencies
 
+> requests are vendored in `matagent/vendor/`, no pip install needed.
+> Other dependencies:
+
 ```bash
 pip install -r requirements.txt
 ```
@@ -18,7 +21,7 @@ pip install -r requirements.txt
 # Create junction (run as Admin if needed)
 New-Item -ItemType Junction `
   -Path "$env:USERPROFILE\Documents\Adobe\Adobe Substance 3D Painter\python\plugins\matagent" `
-  -Target "E:\111 document\MatAgent\matagent"
+  -Target "path\to\your\cloned\repo\matagent"
 ```
 
 Now code changes take effect on SP restart (auto hot-reload after 3s).
@@ -62,7 +65,7 @@ matagent/
 
 - Python >= 3.10
 - PySide2 (bundled with SP 8.3.1)
-- requests >= 2.28
+- requests (vendored in matagent/vendor/)
 - opencv-python >= 4.8
 - Pillow >= 10.0
 

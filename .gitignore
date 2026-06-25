@@ -25,3 +25,9 @@ Thumbs.db
 .mypy_cache/
 htmlcov/
 .coverage
+
+# Vendor (vendored pip 包编译缓存，不提交)
+vendor/**/__pycache__/
+
+# 用户配置（含 API Key，不提交）
+config.json
